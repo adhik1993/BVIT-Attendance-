@@ -1090,7 +1090,7 @@
         </div>
         <ul class="nav-menu">
             <li class="nav-item">
-                <a href="#" class="nav-link active">
+                <a href="javascript:void(0)" class="nav-link active" onclick="showDashboard()" id="dashboardNavLink">
                     <i class="fas fa-home"></i>
                     <span class="nav-text">Dashboard</span>
                 </a>
@@ -1120,19 +1120,19 @@
                 </a>
             </li>
             <li class="nav-item">
-                <a href="#" class="nav-link" onclick="showAttendanceCheck()">
+                <a href="javascript:void(0)" class="nav-link" onclick="showAttendanceCheck()">
                     <i class="fas fa-calendar-check"></i>
                     <span class="nav-text">Attendance Check</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="#" class="nav-link" onclick="showFeedbackReport()">
+                <a href="javascript:void(0)" class="nav-link" onclick="showFeedbackReport()">
                     <i class="fas fa-comment-dots"></i>
                     <span class="nav-text">Feedback Report</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="#" class="nav-link" onclick="showItrReport()" id="itrReportNavLink">
+                <a href="javascript:void(0)" class="nav-link" onclick="showItrReport()" id="itrReportNavLink">
                     <i class="fas fa-industry" style="color:#10b981;"></i>
                     <span class="nav-text" style="color:#10b981;font-weight:600;">ITR Report</span>
                 </a>
@@ -1146,7 +1146,7 @@
                 </a>
             </li>
             <li class="nav-item">
-                <a href="#" class="nav-link" onclick="showSystemsSection()">
+                <a href="javascript:void(0)" class="nav-link" onclick="showSystemsSection()">
                     <i class="fas fa-desktop"></i>
                     <span class="nav-text">System Records</span>
                 </a>
@@ -3078,7 +3078,7 @@
                 const href = element.getAttribute('href') ||
                     element.getAttribute('onclick')?.match(/window\.location\.href='([^']+)'/)?.[1];
 
-                if (href && href !== '#') {
+                if (href && href !== '#' && !href.startsWith('javascript:')) {
                     element.addEventListener('click', function (e) {
                         e.preventDefault();
                         e.stopPropagation();
@@ -3229,7 +3229,8 @@
 
             // Update nav active state
             document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
-            document.querySelector('.nav-link[href="#"]').classList.add('active');
+            const dashLink = document.getElementById('dashboardNavLink');
+            if (dashLink) dashLink.classList.add('active');
         }
 
         function toggleItrFilters() {
@@ -3447,6 +3448,9 @@
             return str.replace(/[^a-zA-Z0-9]/g, '_');
         }
 
+        // In-memory cache for ITR reports
+        const adminItrReportInMemoryCache = {};
+
         async function loadItrReport() {
             const startDate = document.getElementById('itrStartDate').value;
             const endDate = document.getElementById('itrEndDate').value;
@@ -3457,7 +3461,20 @@
             if (!startDate || !endDate) { alert('Please select a date range'); return; }
 
             const cacheKey = `admin_itr_report_v13_${startDate}_${endDate}_${filterDept}_${filterCompany}_${filterTeacher}`;
-            const cachedBody = sessionStorage.getItem(cacheKey);
+            
+            // Try memory cache first, fall back to sessionStorage
+            let cachedBody = adminItrReportInMemoryCache[cacheKey];
+            if (!cachedBody) {
+                try {
+                    cachedBody = sessionStorage.getItem(cacheKey);
+                    if (cachedBody) {
+                        adminItrReportInMemoryCache[cacheKey] = cachedBody;
+                    }
+                } catch (e) {
+                    // Ignore sessionStorage read errors
+                }
+            }
+
             if (cachedBody) {
                 resultsDiv.innerHTML = cachedBody;
                 return;
@@ -3821,7 +3838,16 @@
                 `;
 
                 resultsDiv.innerHTML = html;
-                sessionStorage.setItem(cacheKey, resultsDiv.innerHTML);
+                
+                // Save to memory cache first (guaranteed to succeed)
+                adminItrReportInMemoryCache[cacheKey] = resultsDiv.innerHTML;
+                
+                // Silently attempt to save to sessionStorage for persistence within tab
+                try {
+                    sessionStorage.setItem(cacheKey, resultsDiv.innerHTML);
+                } catch (cacheErr) {
+                    // Ignore quota/storage errors silently as memory cache is active
+                }
             } catch (e) {
                 resultsDiv.innerHTML = '<p style="color:red;">Error: ' + e.message + '</p>';
                 console.error(e);

@@ -1635,29 +1635,29 @@
             <ul class="nav-menu">
                 <li class="nav-section">Main Menu</li>
                 <li>
-                    <a href="#" class="nav-link active" onclick="showSection('dashboardSection')" id="dashboardSectionLink">
+                    <a href="javascript:void(0)" class="nav-link active" onclick="showSection('dashboardSection')" id="dashboardSectionLink">
                         <i class="fas fa-tachometer-alt"></i> Dashboard
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="nav-link" onclick="showSection('attendanceSection')" id="attendanceSectionLink">
+                    <a href="javascript:void(0)" class="nav-link" onclick="showSection('attendanceSection')" id="attendanceSectionLink">
                         <i class="fas fa-calendar-check"></i> Attendance
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="nav-link" onclick="showSection('profileSection')" id="profileSectionLink">
+                    <a href="javascript:void(0)" class="nav-link" onclick="showSection('profileSection')" id="profileSectionLink">
                         <i class="fas fa-user"></i> Profile
                     </a>
                 </li>
 
                 <li class="nav-section">Services</li>
                 <li>
-                    <a href="#" class="nav-link" onclick="handleFeedbackNavigation()" id="feedbackNavLink">
+                    <a href="javascript:void(0)" class="nav-link" onclick="handleFeedbackNavigation()" id="feedbackNavLink">
                         <i class="fas fa-comment-dots"></i> Feedback
                     </a>
                 </li>
                 <li>
-                    <a href="#" class="nav-link" onclick="showSection('bonafideSection')" id="bonafideSectionLink">
+                    <a href="javascript:void(0)" class="nav-link" onclick="showSection('bonafideSection')" id="bonafideSectionLink">
                         <i class="fas fa-certificate"></i> Bonafide
                     </a>
                 </li>
@@ -3568,7 +3568,7 @@
         }
 
         // Generate smart short formatted application identifier ID
-        function generateSmartApplicationId(department, rollNumber) {
+        async function generateSmartApplicationId(department, rollNumber) {
             function getDeptCode(dept) {
                 const codes = {
                     'Computer Science': 'CS',
@@ -3590,8 +3590,26 @@
             const deptCode = getDeptCode(department);
             const year = new Date().getFullYear().toString().slice(-2);
             const month = (new Date().getMonth() + 1).toString().padStart(2, '0');
-            const random = Math.floor(Math.random() * 900) + 100;
-            return `BF-${deptCode}-${rollNumber}-${year}${month}-${random}`;
+            const prefix = `BF-${deptCode}-${rollNumber}-${year}${month}-`;
+            
+            let count = 0;
+            try {
+                await waitForFirebase();
+                if (window.db) {
+                    const snapshot = await window.db.ref('bonafideApplications').once('value');
+                    const apps = snapshot.val() || {};
+                    Object.keys(apps).forEach(key => {
+                        if (key.startsWith(prefix)) {
+                            count++;
+                        }
+                    });
+                }
+            } catch (e) {
+                console.warn('Error counting applications for sequence:', e);
+            }
+            
+            const suffix = (count + 1).toString().padStart(3, '0');
+            return prefix + suffix;
         }
 
         // Submit bonafide application request
@@ -3623,7 +3641,7 @@
                     address: form.address.value,
                     purpose: form.purpose.value === 'Other' ? form.otherPurpose.value : form.purpose.value,
                     certificateType: 'Bonafide Certificate',
-                    applicationId: generateSmartApplicationId(form.department.value, rollNoVal),
+                    applicationId: await generateSmartApplicationId(form.department.value, rollNoVal),
                     submissionDate: new Date().toISOString(),
                     submissionTime: new Date().toLocaleString('en-IN', {
                         timeZone: 'Asia/Kolkata',
