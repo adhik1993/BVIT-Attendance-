@@ -3358,8 +3358,10 @@
                 await firebase.database().ref().update(updates);
                 alert('✅ ITR Attendance saved successfully!');
                 
-                // Refresh the form/page automatically
-                loadItrAttendanceContent();
+                // Reset the attendance status in memory, but don't reset the dropdowns/filters
+                window._itrAttendance = {};
+                // Reload the students list to reflect the clean/saved state
+                await itrLoadStudents();
             } catch(e) {
                 alert('Error saving: ' + e.message);
                 console.error(e);
