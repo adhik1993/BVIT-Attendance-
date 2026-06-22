@@ -3321,7 +3321,8 @@
 
             const unmarked = Object.values(window._itrAttendance).filter(v => v === null).length;
             if (unmarked > 0) {
-                if (!confirm(`${unmarked} student(s) have no attendance marked. Continue?`)) return;
+                alert(`⚠️ Please mark attendance for all students! There are ${unmarked} student(s) unmarked.`);
+                return;
             }
 
             try {
@@ -3506,9 +3507,14 @@
                             </span>
                         </td>
                         <td>
-                            <button class="delete-btn" onclick="deleteItrAttendanceRecord('${record.key}')" title="Delete Record">
-                                <i class="fas fa-trash-alt"></i> Delete
-                            </button>
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-primary" onclick="viewItrAttendanceDetails('${record.key}')" title="View Details" style="padding: 6px 12px; font-size: 12px; border-radius: 6px;">
+                                    <i class="fas fa-eye"></i> View
+                                </button>
+                                <button class="delete-btn" onclick="deleteItrAttendanceRecord('${record.key}')" title="Delete Record" style="padding: 6px 12px; font-size: 12px; border-radius: 6px;">
+                                    <i class="fas fa-trash-alt"></i> Delete
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -3658,6 +3664,154 @@
                 showErrorMessage('Failed to delete record: ' + error.message);
             }
         }
+
+        window.viewItrAttendanceDetails = async function (path) {
+            console.log('🔍 Viewing ITR Attendance Details for path:', path);
+            
+            // Show loading indicator or wait for Firebase
+            await waitForFirebase();
+            
+            try {
+                // Fetch the record details from Firebase
+                const snapshot = await firebase.database().ref(path).once('value');
+                const data = snapshot.val() || {};
+                
+                if (Object.keys(data).length === 0) {
+                    alert('No records found for this entry.');
+                    return;
+                }
+                
+                // Get general students data for mapping roll no & names
+                const allStudents = await window.loadStudentsWithCache() || {};
+                
+                // Parse date, company, dept info from one of the records
+                const sampleRec = Object.values(data)[0];
+                const date = sampleRec.date || '';
+                const dept = sampleRec.department || '';
+                const company = sampleRec.company || '';
+                const markedBy = sampleRec.markedBy || 'Unknown';
+                
+                // Sort students by Roll Number
+                const studentList = Object.entries(data).map(([studentId, rec]) => {
+                    const studentInfo = allStudents[studentId] || {};
+                    const name = studentInfo.name || `${studentInfo.firstName||''} ${studentInfo.lastName||''}`.trim() || 'Unknown Student';
+                    const rollNo = studentInfo.rollNo || 'N/A';
+                    return {
+                        id: studentId,
+                        rollNo: rollNo,
+                        name: name,
+                        status: rec.status // 'present' or 'absent'
+                    };
+                }).sort((a, b) => (parseInt(a.rollNo) || 0) - (parseInt(b.rollNo) || 0));
+                
+                const totalCount = studentList.length;
+                const presentCount = studentList.filter(s => s.status === 'present').length;
+                const absentCount = totalCount - presentCount;
+                const pct = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
+                
+                // Render details table rows
+                const rowsHTML = studentList.map(s => {
+                    const isPresent = s.status === 'present';
+                    const statusClass = isPresent ? 'present' : 'absent';
+                    const statusText = isPresent ? 'Present' : 'Absent';
+                    const icon = isPresent ? 'fa-check-circle' : 'fa-times-circle';
+                    
+                    return `
+                        <tr>
+                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9; text-align: center;">${s.rollNo}</td>
+                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9;"><strong>${s.name}</strong></td>
+                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9; text-align: center;">
+                                <span class="status-cell ${statusClass}">
+                                    <i class="fas ${icon}"></i> ${statusText}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                
+                const modalHTML = `
+                    <div id="itrDetailsModal" class="attendance-success-modal">
+                        <div class="modal-overlay" onclick="closeItrDetailsModal()"></div>
+                        <div class="modal-content" style="max-width: 650px; border-radius: 20px;">
+                            <div class="modal-header" style="padding: 1.5rem 2rem; display: flex; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; flex-direction: column; gap: 4px; text-align: left; width: 90%;">
+                                    <h2 style="font-size: 1.4rem; margin: 0; display: flex; align-items: center; gap: 8px; color: #ffffff; font-weight: 700;">
+                                        <i class="fas fa-info-circle"></i> ITR Attendance Details
+                                    </h2>
+                                    <span style="font-size: 13px; color: rgba(255, 255, 255, 0.85); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${company} | ${dept} (SY)">
+                                        ${company} | ${dept} (SY)
+                                    </span>
+                                </div>
+                                <button class="close-btn" onclick="closeItrDetailsModal()">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 1.5rem; background: #f8fafc; padding: 16px; border-radius: 16px; text-align: center; border: 1px solid #f1f5f9;">
+                                    <div>
+                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Date</div>
+                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark);">${new Date(date).toLocaleDateString('en-IN')}</div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Marked By</div>
+                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${markedBy}">${markedBy}</div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Present / Total</div>
+                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark);">
+                                            <span class="status-cell present" style="color: #059669;">${presentCount}</span> / <span>${totalCount}</span> (${pct}%)
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div style="border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; background: white; box-shadow: var(--shadow-sm);">
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                                        <thead>
+                                            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: center; width: 90px;">Roll No</th>
+                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: left;">Student Name</th>
+                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: center; width: 130px;">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${rowsHTML}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            
+                            <div class="modal-footer" style="border-top: 1px solid #f1f5f9; padding: 1.5rem 2rem; text-align: right; background: #f8fafc; border-radius: 0 0 20px 20px;">
+                                <button class="btn btn-primary" onclick="closeItrDetailsModal()" style="padding: 0.75rem 2rem; font-weight: 600; border-radius: 12px;">
+                                    <i class="fas fa-check"></i> Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.insertAdjacentHTML('beforeend', modalHTML);
+                
+                setTimeout(() => {
+                    const m = document.getElementById('itrDetailsModal');
+                    if (m) m.classList.add('show');
+                }, 100);
+                
+            } catch (error) {
+                console.error('Error loading ITR details:', error);
+                alert('Error loading details: ' + error.message);
+            }
+        };
+        
+        window.closeItrDetailsModal = function () {
+            const modal = document.getElementById('itrDetailsModal');
+            if (modal) {
+                modal.classList.remove('show');
+                setTimeout(() => {
+                    modal.remove();
+                }, 300);
+            }
+        };
 
         async function loadMySystemsContent() {
             const mainContent = document.querySelector('.main-content');
