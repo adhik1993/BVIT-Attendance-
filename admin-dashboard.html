@@ -41,6 +41,7 @@
 
     <!-- Other resources -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <link rel="stylesheet" href="mobile-fixes.css">
@@ -1090,7 +1091,7 @@
         </div>
         <ul class="nav-menu">
             <li class="nav-item">
-                <a href="javascript:void(0)" class="nav-link active" onclick="showDashboard()" id="dashboardNavLink">
+                <a href="#" class="nav-link active">
                     <i class="fas fa-home"></i>
                     <span class="nav-text">Dashboard</span>
                 </a>
@@ -1120,21 +1121,33 @@
                 </a>
             </li>
             <li class="nav-item">
-                <a href="javascript:void(0)" class="nav-link" onclick="showAttendanceCheck()">
+                <a href="#" class="nav-link" onclick="showAttendanceCheck()">
                     <i class="fas fa-calendar-check"></i>
                     <span class="nav-text">Attendance Check</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="javascript:void(0)" class="nav-link" onclick="showFeedbackReport()">
+                <a href="#" class="nav-link" onclick="showFeedbackReport()">
                     <i class="fas fa-comment-dots"></i>
                     <span class="nav-text">Feedback Report</span>
                 </a>
             </li>
             <li class="nav-item">
-                <a href="javascript:void(0)" class="nav-link" onclick="showItrReport()" id="itrReportNavLink">
+                <a href="#" class="nav-link" onclick="showItrReport()" id="itrReportNavLink">
                     <i class="fas fa-industry" style="color:#10b981;"></i>
                     <span class="nav-text" style="color:#10b981;font-weight:600;">ITR Report</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="#" class="nav-link" onclick="showAdisStudentsSection()" id="adisStudentsNavLink">
+                    <i class="fas fa-user-plus" style="color:#f59e0b;"></i>
+                    <span class="nav-text" style="color:#f59e0b;font-weight:600;">ADIS Students</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="#" class="nav-link" onclick="showAdisReportSection()" id="adisReportNavLink">
+                    <i class="fas fa-clipboard-list" style="color:#f59e0b;"></i>
+                    <span class="nav-text" style="color:#f59e0b;font-weight:600;">ADIS Report</span>
                 </a>
             </li>
 
@@ -1146,7 +1159,7 @@
                 </a>
             </li>
             <li class="nav-item">
-                <a href="javascript:void(0)" class="nav-link" onclick="showSystemsSection()">
+                <a href="#" class="nav-link" onclick="showSystemsSection()">
                     <i class="fas fa-desktop"></i>
                     <span class="nav-text">System Records</span>
                 </a>
@@ -2189,6 +2202,221 @@
                 </div>
             </div>
         </div>
+
+        <!-- ADIS Students Section -->
+        <div id="adisStudentsSection" style="display: none;">
+            <div class="header" style="margin-bottom: 1.5rem;">
+                <h1 class="page-title" style="display:flex; align-items:center; gap:0.75rem;">
+                    <i class="fas fa-user-shield" style="color:#f59e0b;"></i> ADIS Student Management
+                </h1>
+                <p style="color:var(--text-muted); margin-top:0.25rem;">Add and manage ADIS students (Roll No, Student Name, Mobile No). Added students appear directly in Teacher Panel ADIS Attendance.</p>
+            </div>
+
+            <!-- Add / Edit ADIS Student Form -->
+            <div style="background:var(--bg-glass); backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:16px; padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--shadow-premium);">
+                <h3 id="adisFormTitle" style="margin:0 0 1rem 0; display:flex; align-items:center; gap:0.5rem; color:var(--text-main);">
+                    <i class="fas fa-user-plus" style="color:#f59e0b;"></i> Add ADIS Student
+                </h3>
+                <form id="adisStudentForm" onsubmit="saveAdisStudent(event)">
+                    <input type="hidden" id="adisEditStudentId" value="">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; align-items:end;">
+                        <div>
+                            <label for="adisRollNo" style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Roll No *</label>
+                            <input type="text" id="adisRollNo" required placeholder="e.g. 101"
+                                style="width:100%; padding:0.75rem 1rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main); font-size:0.95rem;">
+                        </div>
+                        <div>
+                            <label for="adisStudentName" style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Student Name *</label>
+                            <input type="text" id="adisStudentName" required placeholder="Enter full name"
+                                style="width:100%; padding:0.75rem 1rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main); font-size:0.95rem;">
+                        </div>
+                        <div>
+                            <label for="adisMobileNo" style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Mobile No *</label>
+                            <input type="tel" id="adisMobileNo" required maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile no"
+                                oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,10)"
+                                style="width:100%; padding:0.75rem 1rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main); font-size:0.95rem;">
+                        </div>
+                        <div style="display:flex; gap:0.5rem;">
+                            <button type="submit" id="adisSubmitBtn" class="btn"
+                                style="flex:1; padding:0.78rem 1.25rem; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:0.5rem;">
+                                <i class="fas fa-plus"></i> Add Student
+                            </button>
+                            <button type="button" id="adisCancelEditBtn" onclick="resetAdisStudentForm()" style="display:none; padding:0.78rem 1rem; background:#64748b; color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer;">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Bulk Add ADIS Students Card -->
+            <div style="background:var(--bg-glass); backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:16px; padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--shadow-premium);">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:1rem;">
+                    <h3 style="margin:0; display:flex; align-items:center; gap:0.5rem; color:var(--text-main);">
+                        <i class="fas fa-users-cog" style="color:#10b981;"></i> Bulk Add ADIS Students (Excel / CSV / Copy-Paste)
+                    </h3>
+                    <button type="button" onclick="downloadAdisSampleExcel()"
+                        style="padding:0.55rem 1rem; background:rgba(16,185,129,0.14); color:#10b981; border:1px solid rgba(16,185,129,0.35); border-radius:10px; font-weight:600; cursor:pointer; font-size:0.85rem; display:inline-flex; align-items:center; gap:0.45rem;">
+                        <i class="fas fa-file-excel"></i> Download Sample Excel
+                    </button>
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:1.25rem; align-items:start;">
+                    <div>
+                        <label style="display:block; margin-bottom:0.45rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">
+                            1. Upload Excel / CSV File (.xlsx, .xls, .csv)
+                        </label>
+                        <input type="file" id="adisBulkFileInput" accept=".xlsx,.xls,.csv" onchange="handleAdisBulkFile(event)"
+                            style="width:100%; padding:0.65rem; border:1px dashed var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.06)); color:var(--text-main); font-size:0.88rem; cursor:pointer;">
+                        <p style="margin-top:0.5rem; font-size:0.8rem; color:var(--text-muted);">Columns: Roll No, Student Name, Mobile No</p>
+                    </div>
+
+                    <div>
+                        <label for="adisBulkPasteArea" style="display:block; margin-bottom:0.45rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">
+                            2. Or Paste Rows Directly (Roll No, Student Name, Mobile No)
+                        </label>
+                        <textarea id="adisBulkPasteArea" rows="4" oninput="parseAdisBulkPaste()"
+                            placeholder="101, Rahul Patil, 9876543210&#10;102, Sneha Joshi, 9876543211&#10;(Or copy-paste 3 columns directly from Excel)"
+                            style="width:100%; padding:0.7rem 0.9rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main); font-size:0.88rem; font-family:inherit; resize:vertical;"></textarea>
+                    </div>
+                </div>
+
+                <div id="adisBulkPreviewBox" style="display:none; margin-top:1.25rem; border-top:1px solid var(--border); padding-top:1rem;">
+                    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
+                        <div id="adisBulkSummary" style="font-size:0.9rem; font-weight:600;"></div>
+                        <div style="display:flex; gap:0.6rem;">
+                            <button type="button" onclick="clearAdisBulkImport()"
+                                style="padding:0.6rem 1rem; background:#64748b; color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer; font-size:0.85rem;">
+                                Clear
+                            </button>
+                            <button type="button" id="adisBulkSaveBtn" onclick="saveAdisBulkStudents()"
+                                style="padding:0.6rem 1.25rem; background:linear-gradient(135deg, #10b981 0%, #059669 100%); color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer; font-size:0.88rem; display:inline-flex; align-items:center; gap:0.45rem;">
+                                <i class="fas fa-cloud-upload-alt"></i> Save All Valid Students
+                            </button>
+                        </div>
+                    </div>
+                    <div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                            <thead>
+                                <tr style="border-bottom:1px solid var(--border); text-align:left; background:rgba(0,0,0,0.08);">
+                                    <th style="padding:0.6rem 0.75rem;">#</th>
+                                    <th style="padding:0.6rem 0.75rem;">Roll No</th>
+                                    <th style="padding:0.6rem 0.75rem;">Student Name</th>
+                                    <th style="padding:0.6rem 0.75rem;">Mobile No</th>
+                                    <th style="padding:0.6rem 0.75rem;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adisBulkPreviewBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ADIS Students List -->
+            <div style="background:var(--bg-glass); backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:var(--shadow-premium);">
+                <div style="padding:1.25rem 1.5rem; border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem;">
+                    <h3 style="margin:0; display:flex; align-items:center; gap:0.6rem;">
+                        <i class="fas fa-users" style="color:#f59e0b;"></i> ADIS Students List
+                        <span id="adisStudentsCount" style="background:rgba(245,158,11,0.18); color:#f59e0b; padding:0.2rem 0.7rem; border-radius:999px; font-size:0.8rem; font-weight:700;">0</span>
+                    </h3>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+                        <button type="button" id="adisBulkDeleteBtn" onclick="bulkDeleteAdisStudents()" style="display:none; padding:0.58rem 0.9rem; background:var(--danger); color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer; font-size:0.85rem;">
+                            <i class="fas fa-trash-alt"></i> Delete Selected (<span id="adisSelectedCount">0</span>)
+                        </button>
+                        <input type="text" id="adisStudentSearch" oninput="renderAdisStudentsTable()" placeholder="Search roll no, name, mobile..."
+                            style="padding:0.6rem 0.9rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main); font-size:0.88rem; min-width:220px;">
+                    </div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:1px solid var(--border); text-align:left;">
+                                <th style="padding:1rem; width:40px;"><input type="checkbox" id="adisSelectAll" onchange="toggleSelectAllAdis(this.checked)"></th>
+                                <th style="padding:1rem; font-size:0.8rem; text-transform:uppercase; color:var(--text-muted);">Roll No</th>
+                                <th style="padding:1rem; font-size:0.8rem; text-transform:uppercase; color:var(--text-muted);">Student Name</th>
+                                <th style="padding:1rem; font-size:0.8rem; text-transform:uppercase; color:var(--text-muted);">Mobile No</th>
+                                <th style="padding:1rem; font-size:0.8rem; text-transform:uppercase; color:var(--text-muted);">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adisStudentsTableBody">
+                            <tr>
+                                <td colspan="5" style="padding:2rem; text-align:center; color:var(--text-muted);">Loading ADIS students...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADIS Report Section -->
+        <div id="adisReportSection" style="display: none;">
+            <div class="header" style="margin-bottom: 1.5rem;">
+                <h1 class="page-title" style="display:flex; align-items:center; gap:0.75rem;">
+                    <i class="fas fa-clipboard-list" style="color:#f59e0b;"></i> ADIS Attendance Report
+                </h1>
+                <p style="color:var(--text-muted); margin-top:0.25rem;">View and export ADIS attendance by Date, Section, Time Slot, Type (TH/PR), and Subject (CTS/PIT/SEI)</p>
+            </div>
+
+            <div style="background:var(--bg-glass); backdrop-filter:blur(16px); border:1px solid var(--border); border-radius:16px; padding:1.5rem; margin-bottom:1.5rem; box-shadow:var(--shadow-premium);">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:1rem; align-items:end;">
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">From Date</label>
+                        <input type="date" id="adminAdisStartDate" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">To Date</label>
+                        <input type="date" id="adminAdisEndDate" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Section</label>
+                        <select id="adminAdisSection" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                            <option value="">All Sections</option>
+                            <option value="Section 1">Section 1</option>
+                            <option value="Section 2">Section 2</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Time Slot</label>
+                        <select id="adminAdisSlot" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                            <option value="">All Time Slots</option>
+                            <option value="9:00 AM - 11:00 AM">9:00 AM - 11:00 AM</option>
+                            <option value="11:00 AM - 1:00 PM">11:00 AM - 1:00 PM</option>
+                            <option value="1:30 PM - 3:30 PM">1:30 PM - 3:30 PM</option>
+                            <option value="3:30 PM - 5:30 PM">3:30 PM - 5:30 PM</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Type</label>
+                        <select id="adminAdisType" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                            <option value="">All (TH &amp; PR)</option>
+                            <option value="TH">TH</option>
+                            <option value="PR">PR</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.4rem; font-weight:600; font-size:0.85rem; color:var(--text-muted);">Subject</label>
+                        <select id="adminAdisSubject" style="width:100%; padding:0.7rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-input, rgba(255,255,255,0.08)); color:var(--text-main);">
+                            <option value="">All Subjects</option>
+                            <option value="CTS">CTS</option>
+                            <option value="PIT">PIT</option>
+                            <option value="SEI">SEI</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:0.5rem;">
+                        <button onclick="loadAdminAdisReport()" class="btn" style="flex:1; padding:0.72rem 1rem; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-search"></i> Load
+                        </button>
+                        <button onclick="exportAdminAdisCsv()" class="btn" style="padding:0.72rem 1rem; background:#10b981; color:white; border:none; border-radius:10px; font-weight:600; cursor:pointer;" title="Export CSV">
+                            <i class="fas fa-file-csv"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="adminAdisReportResults">
+                <div style="text-align:center; padding:3rem; color:var(--text-muted);">Select filters and click Load to view ADIS attendance reports.</div>
+            </div>
+        </div>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3078,7 +3306,7 @@
                 const href = element.getAttribute('href') ||
                     element.getAttribute('onclick')?.match(/window\.location\.href='([^']+)'/)?.[1];
 
-                if (href && href !== '#' && !href.startsWith('javascript:')) {
+                if (href && href !== '#') {
                     element.addEventListener('click', function (e) {
                         e.preventDefault();
                         e.stopPropagation();
@@ -3204,9 +3432,26 @@
             }
         }
 
+        function hideAllAdminSections() {
+            const ids = [
+                'dashboardSection',
+                'feedbackReportSection',
+                'attendanceCheckSection',
+                'systemsSection',
+                'itrReportSection',
+                'batchManagementSection',
+                'adisStudentsSection',
+                'adisReportSection'
+            ];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+        }
+
         // Show Feedback Report Section
         function showFeedbackReport() {
-            document.getElementById('dashboardSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('feedbackReportSection').style.display = 'block';
             document.querySelector('.page-title').textContent = 'Feedback Report';
 
@@ -3221,16 +3466,12 @@
 
         // Show Dashboard Section
         function showDashboard() {
-            document.getElementById('feedbackReportSection').style.display = 'none';
-            document.getElementById('attendanceCheckSection').style.display = 'none';
-            if (document.getElementById('systemsSection')) document.getElementById('systemsSection').style.display = 'none';
-            if (document.getElementById('itrReportSection')) document.getElementById('itrReportSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('dashboardSection').style.display = 'block';
 
             // Update nav active state
             document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
-            const dashLink = document.getElementById('dashboardNavLink');
-            if (dashLink) dashLink.classList.add('active');
+            document.querySelector('.nav-link[href="#"]').classList.add('active');
         }
 
         function toggleItrFilters() {
@@ -3244,10 +3485,7 @@
 
         // Show ITR Report Section
         function showItrReport() {
-            document.getElementById('dashboardSection').style.display = 'none';
-            document.getElementById('feedbackReportSection').style.display = 'none';
-            document.getElementById('attendanceCheckSection').style.display = 'none';
-            if (document.getElementById('systemsSection')) document.getElementById('systemsSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('itrReportSection').style.display = 'block';
 
             document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
@@ -3448,9 +3686,6 @@
             return str.replace(/[^a-zA-Z0-9]/g, '_');
         }
 
-        // In-memory cache for ITR reports
-        const adminItrReportInMemoryCache = {};
-
         async function loadItrReport() {
             const startDate = document.getElementById('itrStartDate').value;
             const endDate = document.getElementById('itrEndDate').value;
@@ -3461,20 +3696,7 @@
             if (!startDate || !endDate) { alert('Please select a date range'); return; }
 
             const cacheKey = `admin_itr_report_v13_${startDate}_${endDate}_${filterDept}_${filterCompany}_${filterTeacher}`;
-            
-            // Try memory cache first, fall back to sessionStorage
-            let cachedBody = adminItrReportInMemoryCache[cacheKey];
-            if (!cachedBody) {
-                try {
-                    cachedBody = sessionStorage.getItem(cacheKey);
-                    if (cachedBody) {
-                        adminItrReportInMemoryCache[cacheKey] = cachedBody;
-                    }
-                } catch (e) {
-                    // Ignore sessionStorage read errors
-                }
-            }
-
+            const cachedBody = sessionStorage.getItem(cacheKey);
             if (cachedBody) {
                 resultsDiv.innerHTML = cachedBody;
                 return;
@@ -3838,16 +4060,7 @@
                 `;
 
                 resultsDiv.innerHTML = html;
-                
-                // Save to memory cache first (guaranteed to succeed)
-                adminItrReportInMemoryCache[cacheKey] = resultsDiv.innerHTML;
-                
-                // Silently attempt to save to sessionStorage for persistence within tab
-                try {
-                    sessionStorage.setItem(cacheKey, resultsDiv.innerHTML);
-                } catch (cacheErr) {
-                    // Ignore quota/storage errors silently as memory cache is active
-                }
+                sessionStorage.setItem(cacheKey, resultsDiv.innerHTML);
             } catch (e) {
                 resultsDiv.innerHTML = '<p style="color:red;">Error: ' + e.message + '</p>';
                 console.error(e);
@@ -4006,10 +4219,11 @@
         let allSystemsData = [];
 
         function showSystemsSection() {
-            document.getElementById('dashboardSection').style.display = 'none';
-            document.getElementById('feedbackReportSection').style.display = 'none';
-            document.getElementById('attendanceCheckSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('systemsSection').style.display = 'block';
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            const nav = document.querySelector('a[onclick="showSystemsSection()"]');
+            if (nav) nav.classList.add('active');
             loadSystemsData();
         }
 
@@ -4713,9 +4927,7 @@
 
         // Show Attendance Check Section
         function showAttendanceCheck() {
-            // Hide all sections
-            document.getElementById('dashboardSection').style.display = 'none';
-            document.getElementById('feedbackReportSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('attendanceCheckSection').style.display = 'block';
 
             // Update navigation
@@ -5088,10 +5300,7 @@
 
         // Show Batch Management Section
         function showBatchManagement() {
-            // Hide all sections
-            document.getElementById('dashboardSection').style.display = 'none';
-            document.getElementById('feedbackReportSection').style.display = 'none';
-            document.getElementById('attendanceCheckSection').style.display = 'none';
+            hideAllAdminSections();
             document.getElementById('batchManagementSection').style.display = 'block';
 
             // Update active nav
@@ -7324,6 +7533,658 @@
             } catch (err) {
                 console.error(err);
             }
+        }
+
+        // ========== ADIS STUDENT MANAGEMENT & REPORT FUNCTIONS ==========
+        let adisStudentsList = [];
+        let adminAdisReportSessions = [];
+
+        function escapeAdisHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showAdisStudentsSection() {
+            hideAllAdminSections();
+            document.getElementById('adisStudentsSection').style.display = 'block';
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            const nav = document.getElementById('adisStudentsNavLink');
+            if (nav) nav.classList.add('active');
+            loadAdisStudents();
+        }
+
+        function showAdisReportSection() {
+            hideAllAdminSections();
+            document.getElementById('adisReportSection').style.display = 'block';
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            const nav = document.getElementById('adisReportNavLink');
+            if (nav) nav.classList.add('active');
+
+            const today = new Date();
+            const weekAgo = new Date(today);
+            weekAgo.setDate(weekAgo.getDate() - 7);
+            const startEl = document.getElementById('adminAdisStartDate');
+            const endEl = document.getElementById('adminAdisEndDate');
+            if (startEl && !startEl.value) startEl.value = getLocalFormattedDate(weekAgo);
+            if (endEl && !endEl.value) endEl.value = getLocalFormattedDate(today);
+            loadAdminAdisReport();
+        }
+
+        async function loadAdisStudents() {
+            const tbody = document.getElementById('adisStudentsTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="5" style="padding:2rem; text-align:center; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Loading ADIS students...</td></tr>';
+            try {
+                if (typeof window.waitForFirebase === 'function') await window.waitForFirebase();
+                const snap = await window.db.ref('adis_students').once('value');
+                const data = snap.val() || {};
+                adisStudentsList = Object.entries(data).map(([id, s]) => ({
+                    id,
+                    rollNo: (s.rollNo || '').toString().trim(),
+                    name: (s.name || '').toString().trim(),
+                    mobileNo: (s.mobileNo || '').toString().trim()
+                }));
+                adisStudentsList.sort((a, b) => {
+                    const numA = parseInt(a.rollNo, 10);
+                    const numB = parseInt(b.rollNo, 10);
+                    if (!isNaN(numA) && !isNaN(numB) && numA !== numB) return numA - numB;
+                    return a.rollNo.localeCompare(b.rollNo);
+                });
+                renderAdisStudentsTable();
+            } catch (err) {
+                console.error('Error loading ADIS students:', err);
+                tbody.innerHTML = `<tr><td colspan="5" style="padding:2rem; text-align:center; color:var(--danger);">Error loading ADIS students: ${escapeAdisHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        function renderAdisStudentsTable() {
+            const tbody = document.getElementById('adisStudentsTableBody');
+            const countBadge = document.getElementById('adisStudentsCount');
+            if (!tbody) return;
+
+            const search = (document.getElementById('adisStudentSearch')?.value || '').trim().toLowerCase();
+
+            const filtered = adisStudentsList.filter(s => {
+                const matchSearch = !search ||
+                    s.rollNo.toLowerCase().includes(search) ||
+                    s.name.toLowerCase().includes(search) ||
+                    s.mobileNo.toLowerCase().includes(search);
+                return matchSearch;
+            });
+
+            if (countBadge) countBadge.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="padding:2rem; text-align:center; color:var(--text-muted);">No ADIS students found. Add students using the form above.</td></tr>';
+                updateAdisBulkDeleteBtn();
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(s => `
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:0.9rem 1rem;"><input type="checkbox" class="adis-row-check" value="${s.id}" onchange="updateAdisBulkDeleteBtn()"></td>
+                        <td style="padding:0.9rem 1rem; font-weight:700;">${escapeAdisHtml(s.rollNo)}</td>
+                        <td style="padding:0.9rem 1rem; font-weight:600;">${escapeAdisHtml(s.name)}</td>
+                        <td style="padding:0.9rem 1rem;">${escapeAdisHtml(s.mobileNo)}</td>
+                        <td style="padding:0.9rem 1rem; display:flex; gap:0.5rem;">
+                            <button onclick="editAdisStudent('${s.id}')" style="padding:0.4rem 0.75rem; background:var(--primary); color:white; border:none; border-radius:8px; cursor:pointer; font-size:0.82rem;">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button onclick="deleteAdisStudent('${s.id}')" style="padding:0.4rem 0.75rem; background:var(--danger); color:white; border:none; border-radius:8px; cursor:pointer; font-size:0.82rem;">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            const selectAllEl = document.getElementById('adisSelectAll');
+            if (selectAllEl) selectAllEl.checked = false;
+            updateAdisBulkDeleteBtn();
+        }
+
+        function toggleSelectAllAdis(checked) {
+            document.querySelectorAll('.adis-row-check').forEach(cb => { cb.checked = checked; });
+            updateAdisBulkDeleteBtn();
+        }
+
+        function updateAdisBulkDeleteBtn() {
+            const selected = document.querySelectorAll('.adis-row-check:checked').length;
+            const btn = document.getElementById('adisBulkDeleteBtn');
+            const cnt = document.getElementById('adisSelectedCount');
+            if (cnt) cnt.textContent = selected;
+            if (btn) btn.style.display = selected > 0 ? 'inline-flex' : 'none';
+        }
+
+        async function bulkDeleteAdisStudents() {
+            const ids = Array.from(document.querySelectorAll('.adis-row-check:checked')).map(cb => cb.value);
+            if (ids.length === 0) return;
+            if (!confirm(`Delete ${ids.length} selected ADIS student(s)?`)) return;
+            try {
+                const updates = {};
+                ids.forEach(id => { updates[`adis_students/${id}`] = null; });
+                await window.db.ref().update(updates);
+                showToast(`${ids.length} ADIS student(s) deleted.`, 'success');
+                await loadAdisStudents();
+            } catch (err) {
+                console.error('Error bulk deleting ADIS students:', err);
+                alert('Error deleting students: ' + err.message);
+            }
+        }
+
+        let adisBulkRawRows = [];
+        let adisBulkValidRows = [];
+
+        function normalizeAdisMobile(val) {
+            let digits = String(val || '').replace(/[^0-9]/g, '');
+            if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+            if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+            return digits;
+        }
+
+        function downloadAdisSampleExcel() {
+            if (typeof XLSX === 'undefined') {
+                alert('Excel library is still loading. Please try again in a moment.');
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet([
+                ['Roll No', 'Student Name', 'Mobile No'],
+                ['101', 'Rahul Patil', '9876543210'],
+                ['102', 'Sneha Joshi', '9876543211'],
+                ['103', 'Amit Kulkarni', '9876543212']
+            ]);
+            XLSX.utils.book_append_sheet(wb, ws, 'ADIS_Students');
+            XLSX.writeFile(wb, 'ADIS_Students_Template.xlsx');
+        }
+
+        function handleAdisBulkFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+                alert('Please upload a valid .xlsx, .xls, or .csv file.');
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                alert('Excel parser not loaded yet. Please refresh and try again.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+                    adisBulkRawRows = rows.map(r => {
+                        const norm = {};
+                        Object.keys(r).forEach(k => {
+                            norm[k.toString().trim().toLowerCase().replace(/[^a-z0-9]/g, '')] = r[k];
+                        });
+                        return {
+                            rollNo: String(norm.rollno ?? norm.roll ?? norm.rno ?? '').trim(),
+                            name: String(norm.studentname ?? norm.name ?? norm.fullname ?? '').trim(),
+                            mobileNo: normalizeAdisMobile(norm.mobileno ?? norm.mobile ?? norm.phone ?? norm.contact ?? '')
+                        };
+                    });
+
+                    // Fallback if file had no headers (array of arrays)
+                    if (adisBulkRawRows.length > 0 && adisBulkRawRows.every(x => !x.rollNo && !x.name)) {
+                        const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                        adisBulkRawRows = aoa
+                            .filter(arr => arr.some(c => String(c).trim() !== ''))
+                            .map(arr => ({
+                                rollNo: String(arr[0] || '').trim(),
+                                name: String(arr[1] || '').trim(),
+                                mobileNo: normalizeAdisMobile(arr[2] || '')
+                            }));
+                    }
+                    document.getElementById('adisBulkPasteArea').value = '';
+                    renderAdisBulkPreview();
+                } catch (err) {
+                    console.error('Error reading Excel file:', err);
+                    alert('Error reading file: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseAdisBulkPaste() {
+            const text = document.getElementById('adisBulkPasteArea')?.value || '';
+            if (!text.trim()) {
+                adisBulkRawRows = [];
+                renderAdisBulkPreview();
+                return;
+            }
+
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            adisBulkRawRows = lines.map(line => {
+                const sep = line.includes('\t') ? '\t' : line.includes('|') ? '|' : ',';
+                const parts = line.split(sep).map(p => p.trim().replace(/^["']|["']$/g, ''));
+                return {
+                    rollNo: String(parts[0] || '').trim(),
+                    name: String(parts[1] || '').trim(),
+                    mobileNo: normalizeAdisMobile(parts[2] || '')
+                };
+            }).filter((row, idx) => {
+                if (idx === 0 && /roll/i.test(row.rollNo) && /name/i.test(row.name)) return false;
+                return true;
+            });
+
+            const fileInput = document.getElementById('adisBulkFileInput');
+            if (fileInput) fileInput.value = '';
+            renderAdisBulkPreview();
+        }
+
+        function renderAdisBulkPreview() {
+            const box = document.getElementById('adisBulkPreviewBox');
+            const summary = document.getElementById('adisBulkSummary');
+            const body = document.getElementById('adisBulkPreviewBody');
+            const saveBtn = document.getElementById('adisBulkSaveBtn');
+
+            if (!box || !body || adisBulkRawRows.length === 0) {
+                if (box) box.style.display = 'none';
+                adisBulkValidRows = [];
+                return;
+            }
+
+            box.style.display = 'block';
+            const seenInBatch = new Set();
+            adisBulkValidRows = [];
+            let invalidCount = 0;
+
+            const rowsHtml = adisBulkRawRows.map((r, i) => {
+                let error = '';
+                const rollKey = r.rollNo.toLowerCase();
+                if (!r.rollNo) error = 'Missing Roll No';
+                else if (!r.name) error = 'Missing Name';
+                else if (!/^[0-9]{10}$/.test(r.mobileNo)) error = 'Mobile must be 10 digits';
+                else {
+                    const dupExisting = adisStudentsList.find(s => s.rollNo.toLowerCase() === rollKey);
+                    if (dupExisting) error = `Duplicate Roll No (${dupExisting.name})`;
+                    else if (seenInBatch.has(rollKey)) error = 'Duplicate in upload';
+                }
+
+                if (error) {
+                    invalidCount++;
+                } else {
+                    seenInBatch.add(rollKey);
+                    adisBulkValidRows.push({
+                        rollNo: r.rollNo,
+                        name: r.name,
+                        mobileNo: r.mobileNo
+                    });
+                }
+
+                const statusBadge = error
+                    ? `<span style="color:#ef4444; font-weight:600;"><i class="fas fa-times-circle"></i> ${escapeAdisHtml(error)}</span>`
+                    : `<span style="color:#10b981; font-weight:600;"><i class="fas fa-check-circle"></i> Ready</span>`;
+
+                return `
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:0.55rem 0.75rem;">${i + 1}</td>
+                        <td style="padding:0.55rem 0.75rem; font-weight:600;">${escapeAdisHtml(r.rollNo || '-')}</td>
+                        <td style="padding:0.55rem 0.75rem;">${escapeAdisHtml(r.name || '-')}</td>
+                        <td style="padding:0.55rem 0.75rem;">${escapeAdisHtml(r.mobileNo || '-')}</td>
+                        <td style="padding:0.55rem 0.75rem;">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            body.innerHTML = rowsHtml;
+            if (summary) {
+                summary.innerHTML = `<span style="color:#10b981;">${adisBulkValidRows.length} valid</span>` +
+                    (invalidCount > 0 ? ` &bull; <span style="color:#ef4444;">${invalidCount} skipped</span>` : '');
+            }
+            if (saveBtn) saveBtn.disabled = adisBulkValidRows.length === 0;
+        }
+
+        function clearAdisBulkImport() {
+            adisBulkRawRows = [];
+            adisBulkValidRows = [];
+            const fileInput = document.getElementById('adisBulkFileInput');
+            const pasteArea = document.getElementById('adisBulkPasteArea');
+            const box = document.getElementById('adisBulkPreviewBox');
+            if (fileInput) fileInput.value = '';
+            if (pasteArea) pasteArea.value = '';
+            if (box) box.style.display = 'none';
+        }
+
+        async function saveAdisBulkStudents() {
+            if (adisBulkValidRows.length === 0) {
+                alert('No valid students to save.');
+                return;
+            }
+            const btn = document.getElementById('adisBulkSaveBtn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                if (typeof window.waitForFirebase === 'function') await window.waitForFirebase();
+                const updates = {};
+                const now = Date.now();
+                adisBulkValidRows.forEach(s => {
+                    const key = window.db.ref('adis_students').push().key;
+                    updates[`adis_students/${key}`] = {
+                        rollNo: s.rollNo,
+                        name: s.name,
+                        mobileNo: s.mobileNo,
+                        createdAt: now,
+                        updatedAt: now
+                    };
+                });
+
+                await window.db.ref().update(updates);
+                showToast(`${adisBulkValidRows.length} ADIS student(s) added successfully!`, 'success');
+                clearAdisBulkImport();
+                await loadAdisStudents();
+            } catch (err) {
+                console.error('Error bulk saving ADIS students:', err);
+                alert('Error saving bulk students: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        async function saveAdisStudent(event) {
+            event.preventDefault();
+            const editId = document.getElementById('adisEditStudentId').value.trim();
+            const rollNo = document.getElementById('adisRollNo').value.trim();
+            const name = document.getElementById('adisStudentName').value.trim();
+            const mobileNo = document.getElementById('adisMobileNo').value.trim();
+            const submitBtn = document.getElementById('adisSubmitBtn');
+
+            if (!rollNo || !name || !/^[0-9]{10}$/.test(mobileNo)) {
+                alert('Please enter valid Roll No, Student Name, and 10-digit Mobile No.');
+                return;
+            }
+
+            const duplicate = adisStudentsList.find(s =>
+                s.id !== editId &&
+                s.rollNo.toLowerCase() === rollNo.toLowerCase()
+            );
+            if (duplicate) {
+                alert(`Roll No "${rollNo}" already exists for ${duplicate.name}.`);
+                return;
+            }
+
+            const originalHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                if (typeof window.waitForFirebase === 'function') await window.waitForFirebase();
+                const payload = {
+                    rollNo,
+                    name,
+                    mobileNo,
+                    updatedAt: Date.now()
+                };
+
+                if (editId) {
+                    await window.db.ref(`adis_students/${editId}`).update(payload);
+                    showToast('ADIS student updated successfully!', 'success');
+                } else {
+                    payload.createdAt = Date.now();
+                    await window.db.ref('adis_students').push(payload);
+                    showToast('ADIS student added successfully!', 'success');
+                }
+
+                resetAdisStudentForm();
+                await loadAdisStudents();
+            } catch (err) {
+                console.error('Error saving ADIS student:', err);
+                alert('Error saving ADIS student: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = editId ? '<i class="fas fa-save"></i> Update Student' : '<i class="fas fa-plus"></i> Add Student';
+            }
+        }
+
+        function editAdisStudent(studentId) {
+            const student = adisStudentsList.find(s => s.id === studentId);
+            if (!student) return;
+            document.getElementById('adisEditStudentId').value = student.id;
+            document.getElementById('adisRollNo').value = student.rollNo;
+            document.getElementById('adisStudentName').value = student.name;
+            document.getElementById('adisMobileNo').value = student.mobileNo;
+            document.getElementById('adisFormTitle').innerHTML = '<i class="fas fa-user-edit" style="color:#f59e0b;"></i> Edit ADIS Student';
+            document.getElementById('adisSubmitBtn').innerHTML = '<i class="fas fa-save"></i> Update Student';
+            document.getElementById('adisCancelEditBtn').style.display = 'inline-block';
+            document.getElementById('adisRollNo').focus();
+        }
+
+        function resetAdisStudentForm() {
+            const form = document.getElementById('adisStudentForm');
+            if (form) form.reset();
+            document.getElementById('adisEditStudentId').value = '';
+            document.getElementById('adisFormTitle').innerHTML = '<i class="fas fa-user-plus" style="color:#f59e0b;"></i> Add ADIS Student';
+            document.getElementById('adisSubmitBtn').innerHTML = '<i class="fas fa-plus"></i> Add Student';
+            document.getElementById('adisCancelEditBtn').style.display = 'none';
+        }
+
+        async function deleteAdisStudent(studentId) {
+            const student = adisStudentsList.find(s => s.id === studentId);
+            if (!student) return;
+            if (!confirm(`Delete ADIS student "${student.name}" (Roll No: ${student.rollNo})?`)) return;
+            try {
+                await window.db.ref(`adis_students/${studentId}`).remove();
+                showToast('ADIS student deleted.', 'success');
+                await loadAdisStudents();
+            } catch (err) {
+                console.error('Error deleting ADIS student:', err);
+                alert('Error deleting ADIS student: ' + err.message);
+            }
+        }
+
+        async function loadAdminAdisReport() {
+            const startDate = document.getElementById('adminAdisStartDate')?.value;
+            const endDate = document.getElementById('adminAdisEndDate')?.value;
+            const sectionFilter = document.getElementById('adminAdisSection')?.value || '';
+            const slotFilter = document.getElementById('adminAdisSlot')?.value || '';
+            const typeFilter = document.getElementById('adminAdisType')?.value || '';
+            const subjectFilter = document.getElementById('adminAdisSubject')?.value || '';
+            const resultsDiv = document.getElementById('adminAdisReportResults');
+            if (!resultsDiv) return;
+
+            if (!startDate || !endDate) {
+                resultsDiv.innerHTML = '<div style="text-align:center; padding:2rem; color:var(--text-muted);">Please select date range.</div>';
+                return;
+            }
+
+            resultsDiv.innerHTML = '<div style="text-align:center; padding:2rem; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Loading ADIS attendance records...</div>';
+
+            try {
+                if (typeof window.waitForFirebase === 'function') await window.waitForFirebase();
+                const snap = await window.db.ref('adis_attendance')
+                    .orderByKey()
+                    .startAt(startDate)
+                    .endAt(endDate)
+                    .once('value');
+
+                const allData = snap.val() || {};
+                const sessions = [];
+                const studentTotals = {};
+
+                Object.entries(allData).forEach(([dateStr, dateSessions]) => {
+                    if (!dateSessions || typeof dateSessions !== 'object') return;
+                    Object.entries(dateSessions).forEach(([sessionKey, rec]) => {
+                        if (!rec || typeof rec !== 'object') return;
+                        if (sectionFilter && rec.section !== sectionFilter) return;
+                        if (slotFilter && rec.timeSlot !== slotFilter) return;
+                        if (typeFilter && rec.lectureType !== typeFilter) return;
+                        if (subjectFilter && rec.subject !== subjectFilter) return;
+
+                        const studentsObj = rec.students || {};
+                        const studentEntries = Object.entries(studentsObj);
+                        const totalCount = studentEntries.length;
+                        const presentCount = studentEntries.filter(([, st]) => st && st.status === 'present').length;
+
+                        sessions.push({
+                            path: `adis_attendance/${dateStr}/${sessionKey}`,
+                            date: dateStr,
+                            section: rec.section || '-',
+                            timeSlot: rec.timeSlot || '-',
+                            lectureType: rec.lectureType || '-',
+                            subject: rec.subject || '-',
+                            markedBy: rec.markedBy || '-',
+                            presentCount,
+                            totalCount,
+                            percentage: totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0,
+                            students: studentsObj
+                        });
+
+                        studentEntries.forEach(([sid, st]) => {
+                            if (!st) return;
+                            if (!studentTotals[sid]) {
+                                studentTotals[sid] = {
+                                    rollNo: st.rollNo || 'N/A',
+                                    name: st.name || 'Unknown',
+                                    mobileNo: st.mobileNo || '-',
+                                    present: 0,
+                                    absent: 0,
+                                    total: 0
+                                };
+                            }
+                            studentTotals[sid].total++;
+                            if (st.status === 'present') studentTotals[sid].present++;
+                            else studentTotals[sid].absent++;
+                        });
+                    });
+                });
+
+                sessions.sort((a, b) => b.date.localeCompare(a.date));
+                adminAdisReportSessions = sessions;
+
+                if (sessions.length === 0) {
+                    resultsDiv.innerHTML = '<div style="text-align:center; padding:3rem; color:var(--text-muted); background:var(--bg-glass); border:1px solid var(--border); border-radius:16px;">No ADIS attendance records found for the selected filters.</div>';
+                    return;
+                }
+
+                const sessionRows = sessions.map(s => `
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:0.85rem 1rem;">${escapeAdisHtml(s.date)}</td>
+                        <td style="padding:0.85rem 1rem;">${escapeAdisHtml(s.section)}</td>
+                        <td style="padding:0.85rem 1rem;">${escapeAdisHtml(s.timeSlot)}</td>
+                        <td style="padding:0.85rem 1rem;"><span style="padding:0.2rem 0.6rem; border-radius:6px; background:var(--primary-light); color:var(--primary); font-weight:700;">${escapeAdisHtml(s.lectureType)}</span></td>
+                        <td style="padding:0.85rem 1rem; font-weight:700;">${escapeAdisHtml(s.subject)}</td>
+                        <td style="padding:0.85rem 1rem;">${escapeAdisHtml(s.markedBy)}</td>
+                        <td style="padding:0.85rem 1rem;"><strong>${s.presentCount}</strong> / ${s.totalCount} (${s.percentage}%)</td>
+                        <td style="padding:0.85rem 1rem;">
+                            <button onclick="deleteAdminAdisSession('${s.path}')" style="padding:0.35rem 0.7rem; background:var(--danger); color:white; border:none; border-radius:8px; cursor:pointer; font-size:0.8rem;">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+
+                const studentSummaryList = Object.values(studentTotals).sort((a, b) => (parseInt(a.rollNo, 10) || 0) - (parseInt(b.rollNo, 10) || 0));
+                const studentRows = studentSummaryList.map(st => {
+                    const pct = st.total > 0 ? Math.round((st.present / st.total) * 100) : 0;
+                    return `
+                        <tr style="border-bottom:1px solid var(--border);">
+                            <td style="padding:0.85rem 1rem; font-weight:700;">${escapeAdisHtml(st.rollNo)}</td>
+                            <td style="padding:0.85rem 1rem; font-weight:600;">${escapeAdisHtml(st.name)}</td>
+                            <td style="padding:0.85rem 1rem;">${escapeAdisHtml(st.mobileNo)}</td>
+                            <td style="padding:0.85rem 1rem; color:#10b981; font-weight:700;">${st.present}</td>
+                            <td style="padding:0.85rem 1rem; color:#ef4444; font-weight:700;">${st.absent}</td>
+                            <td style="padding:0.85rem 1rem;">${st.total}</td>
+                            <td style="padding:0.85rem 1rem; font-weight:700;">${pct}%</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                resultsDiv.innerHTML = `
+                    <div style="background:var(--bg-glass); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:1.5rem;">
+                        <div style="padding:1rem 1.25rem; border-bottom:1px solid var(--border); font-weight:700;">
+                            <i class="fas fa-calendar-check" style="color:#f59e0b;"></i> Lecture Sessions (${sessions.length})
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%; border-collapse:collapse;">
+                                <thead>
+                                    <tr style="border-bottom:1px solid var(--border); text-align:left; font-size:0.8rem; color:var(--text-muted);">
+                                        <th style="padding:0.85rem 1rem;">Date</th>
+                                        <th style="padding:0.85rem 1rem;">Section</th>
+                                        <th style="padding:0.85rem 1rem;">Time Slot</th>
+                                        <th style="padding:0.85rem 1rem;">Type</th>
+                                        <th style="padding:0.85rem 1rem;">Subject</th>
+                                        <th style="padding:0.85rem 1rem;">Teacher</th>
+                                        <th style="padding:0.85rem 1rem;">Present / Total</th>
+                                        <th style="padding:0.85rem 1rem;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${sessionRows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div style="background:var(--bg-glass); border:1px solid var(--border); border-radius:16px; overflow:hidden;">
+                        <div style="padding:1rem 1.25rem; border-bottom:1px solid var(--border); font-weight:700;">
+                            <i class="fas fa-users" style="color:#10b981;"></i> Student-wise Summary (${studentSummaryList.length})
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%; border-collapse:collapse;">
+                                <thead>
+                                    <tr style="border-bottom:1px solid var(--border); text-align:left; font-size:0.8rem; color:var(--text-muted);">
+                                        <th style="padding:0.85rem 1rem;">Roll No</th>
+                                        <th style="padding:0.85rem 1rem;">Student Name</th>
+                                        <th style="padding:0.85rem 1rem;">Mobile No</th>
+                                        <th style="padding:0.85rem 1rem;">Present</th>
+                                        <th style="padding:0.85rem 1rem;">Absent</th>
+                                        <th style="padding:0.85rem 1rem;">Total</th>
+                                        <th style="padding:0.85rem 1rem;">Percentage</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${studentRows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                console.error('Error loading ADIS report:', err);
+                resultsDiv.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--danger);">Error loading ADIS report: ${escapeAdisHtml(err.message)}</div>`;
+            }
+        }
+
+        async function deleteAdminAdisSession(path) {
+            if (!confirm('Delete this ADIS attendance session?')) return;
+            try {
+                await window.db.ref(path).remove();
+                showToast('ADIS session deleted.', 'success');
+                loadAdminAdisReport();
+            } catch (err) {
+                alert('Error deleting session: ' + err.message);
+            }
+        }
+
+        function exportAdminAdisCsv() {
+            if (!adminAdisReportSessions || adminAdisReportSessions.length === 0) {
+                alert('No ADIS attendance data loaded to export.');
+                return;
+            }
+            let csv = 'Date,Section,Time Slot,Type,Subject,Teacher,Roll No,Student Name,Mobile No,Status\r\n';
+            adminAdisReportSessions.forEach(s => {
+                Object.values(s.students || {}).forEach(st => {
+                    csv += `"${s.date}","${s.section}","${s.timeSlot}","${s.lectureType}","${s.subject}","${s.markedBy}","${st.rollNo || ''}","${st.name || ''}","${st.mobileNo || ''}","${st.status || ''}"\r\n`;
+                });
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ADIS_Attendance_Report_${getLocalFormattedDate(new Date())}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ADIS report exported!', 'success');
         }
     </script>
     <script>

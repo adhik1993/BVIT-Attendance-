@@ -196,6 +196,24 @@
       ".read": true,
       ".write": "auth != null"
     },
+    "adis_students": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": [
+        "rollNo",
+        "section"
+      ]
+    },
+    "adis_attendance": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": [
+        "date",
+        "section",
+        "subject",
+        "lectureType"
+      ]
+    },
     ".read": false,
     ".write": false
   }

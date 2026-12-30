@@ -2433,6 +2433,18 @@
                     <span class="nav-text" style="color: #10b981; font-weight: 600;">ITR Report</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a href="#adis-attendance" class="nav-link" data-page="adis-attendance" style="background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05)); border: 1px solid rgba(245,158,11,0.25);">
+                    <i class="fas fa-user-shield" style="color: #f59e0b;"></i>
+                    <span class="nav-text" style="color: #f59e0b; font-weight: 600;">ADIS Attendance</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="#adis-report" class="nav-link" data-page="adis-report" style="background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(245,158,11,0.05)); border: 1px solid rgba(245,158,11,0.25);">
+                    <i class="fas fa-clipboard-list" style="color: #f59e0b;"></i>
+                    <span class="nav-text" style="color: #f59e0b; font-weight: 600;">ADIS Report</span>
+                </a>
+            </li>
         </ul>
         <button class="logout-button" onclick="handleLogout()">
             <i class="fas fa-sign-out-alt"></i>
@@ -2786,6 +2798,12 @@
                     break;
                 case 'itr-report':
                     loadItrReportContent();
+                    break;
+                case 'adis-attendance':
+                    loadAdisAttendanceContent();
+                    break;
+                case 'adis-report':
+                    loadAdisReportContent();
                     break;
                 default:
                     loadDashboardContent();
@@ -3321,8 +3339,7 @@
 
             const unmarked = Object.values(window._itrAttendance).filter(v => v === null).length;
             if (unmarked > 0) {
-                alert(`⚠️ Please mark attendance for all students! There are ${unmarked} student(s) unmarked.`);
-                return;
+                if (!confirm(`${unmarked} student(s) have no attendance marked. Continue?`)) return;
             }
 
             try {
@@ -3359,10 +3376,8 @@
                 await firebase.database().ref().update(updates);
                 alert('✅ ITR Attendance saved successfully!');
                 
-                // Reset the attendance status in memory, but don't reset the dropdowns/filters
-                window._itrAttendance = {};
-                // Reload the students list to reflect the clean/saved state
-                await itrLoadStudents();
+                // Refresh the form/page automatically
+                loadItrAttendanceContent();
             } catch(e) {
                 alert('Error saving: ' + e.message);
                 console.error(e);
@@ -3507,14 +3522,9 @@
                             </span>
                         </td>
                         <td>
-                            <div style="display: flex; gap: 8px;">
-                                <button class="btn btn-primary" onclick="viewItrAttendanceDetails('${record.key}')" title="View Details" style="padding: 6px 12px; font-size: 12px; border-radius: 6px;">
-                                    <i class="fas fa-eye"></i> View
-                                </button>
-                                <button class="delete-btn" onclick="deleteItrAttendanceRecord('${record.key}')" title="Delete Record" style="padding: 6px 12px; font-size: 12px; border-radius: 6px;">
-                                    <i class="fas fa-trash-alt"></i> Delete
-                                </button>
-                            </div>
+                            <button class="delete-btn" onclick="deleteItrAttendanceRecord('${record.key}')" title="Delete Record">
+                                <i class="fas fa-trash-alt"></i> Delete
+                            </button>
                         </td>
                     </tr>
                 `;
@@ -3665,153 +3675,499 @@
             }
         }
 
-        window.viewItrAttendanceDetails = async function (path) {
-            console.log('🔍 Viewing ITR Attendance Details for path:', path);
-            
-            // Show loading indicator or wait for Firebase
-            await waitForFirebase();
-            
+        // --- ADIS ATTENDANCE ---
+        window._adisAttendance = {};
+        window._adisStudentsList = [];
+
+        function escapeAdisTeacherHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        async function loadAdisAttendanceContent() {
+            const mainContent = document.querySelector('.main-content');
+            if (!mainContent) return;
+
+            if (!window.firebase || !firebase.apps.length) {
+                setTimeout(loadAdisAttendanceContent, 500);
+                return;
+            }
+
+            const todayStr = (() => {
+                const d = new Date();
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            })();
+
+            mainContent.innerHTML = `
+                <div class="header">
+                    <h1 class="page-title"><i class="fas fa-user-shield" style="color:#f59e0b;"></i> ADIS Attendance</h1>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1.25rem; align-items:center;">
+                    <span style="font-size:0.82rem; font-weight:600; color:#64748b; margin-right:0.25rem;"><i class="fas fa-clock"></i> Schedule:</span>
+                    <span style="font-size:0.78rem; padding:0.3rem 0.65rem; border-radius:999px; background:rgba(99,102,241,0.1); color:#4f46e5; font-weight:600;">9:00 AM - 11:00 AM</span>
+                    <span style="font-size:0.78rem; padding:0.3rem 0.65rem; border-radius:999px; background:rgba(99,102,241,0.1); color:#4f46e5; font-weight:600;">11:00 AM - 1:00 PM</span>
+                    <span style="font-size:0.78rem; padding:0.3rem 0.65rem; border-radius:999px; background:rgba(245,158,11,0.15); color:#b45309; font-weight:700;">1:00 PM - 1:30 PM (Break)</span>
+                    <span style="font-size:0.78rem; padding:0.3rem 0.65rem; border-radius:999px; background:rgba(99,102,241,0.1); color:#4f46e5; font-weight:600;">1:30 PM - 3:30 PM</span>
+                    <span style="font-size:0.78rem; padding:0.3rem 0.65rem; border-radius:999px; background:rgba(99,102,241,0.1); color:#4f46e5; font-weight:600;">3:30 PM - 5:30 PM</span>
+                </div>
+
+                <div class="attendance-container">
+                    <div class="filter-section" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1.25rem;">
+                        <div class="form-group">
+                            <label for="adisSection"><i class="fas fa-layer-group"></i> Select Section</label>
+                            <select id="adisSection" onchange="adisLoadStudents()">
+                                <option value="">-- Select Section --</option>
+                                <option value="Section 1">Section 1</option>
+                                <option value="Section 2">Section 2</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="adisTimeSlot"><i class="fas fa-clock"></i> Select Time Slot</label>
+                            <select id="adisTimeSlot" onchange="adisLoadStudents()">
+                                <option value="">-- Select Time Slot --</option>
+                                <option value="9:00 AM - 11:00 AM">9:00 AM to 11:00 AM</option>
+                                <option value="11:00 AM - 1:00 PM">11:00 AM to 1:00 PM</option>
+                                <option value="BREAK" disabled style="color:#b45309; font-weight:700;">1:00 PM to 1:30 PM (Break)</option>
+                                <option value="1:30 PM - 3:30 PM">1:30 PM to 3:30 PM</option>
+                                <option value="3:30 PM - 5:30 PM">3:30 PM to 5:30 PM</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="adisLectureType"><i class="fas fa-chalkboard-teacher"></i> Type (TH / PR)</label>
+                            <select id="adisLectureType" onchange="adisLoadStudents()">
+                                <option value="">-- Select TH / PR --</option>
+                                <option value="TH">TH</option>
+                                <option value="PR">PR</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="adisSubject"><i class="fas fa-book"></i> Subject</label>
+                            <select id="adisSubject" onchange="adisLoadStudents()">
+                                <option value="">-- Select Subject --</option>
+                                <option value="CTS">CTS</option>
+                                <option value="PIT">PIT</option>
+                                <option value="SEI">SEI</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="adisDate"><i class="fas fa-calendar-alt"></i> Date</label>
+                            <input type="date" id="adisDate" value="${todayStr}" onchange="adisLoadStudents()">
+                        </div>
+                    </div>
+
+                    <div id="adisExistingNotice" style="display:none; margin-top:1rem; padding:0.75rem 1rem; border-radius:10px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#b45309; font-weight:600; font-size:0.9rem;">
+                        <i class="fas fa-info-circle"></i> Attendance is already saved for this Section, Time Slot, Type, Subject &amp; Date. Saving again will update it.
+                    </div>
+
+                    <div id="adisStudentList" class="attendance-list" style="margin-top:1.5rem;">
+                        <div class="empty-state">
+                            <i class="fas fa-filter"></i>
+                            <p>Select Section (and Time Slot / TH-PR / Subject) to load ADIS students</p>
+                        </div>
+                    </div>
+
+                    <div id="adisSaveSection" style="display:none; margin-top:1.5rem; text-align:right;">
+                        <button onclick="saveAdisAttendance()" id="adisSaveBtn" class="btn btn-primary" style="padding:0.9rem 2.5rem;">
+                            <i class="fas fa-save"></i> Save ADIS Attendance
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getAdisSessionKey(section, timeSlot, lectureType, subject) {
+            const clean = v => String(v || '').trim().replace(/[^a-zA-Z0-9]+/g, '_');
+            return `${clean(section)}__${clean(timeSlot)}__${clean(lectureType)}__${clean(subject)}`;
+        }
+
+        async function adisLoadStudents() {
+            const section = document.getElementById('adisSection')?.value || '';
+            const timeSlot = document.getElementById('adisTimeSlot')?.value || '';
+            const lectureType = document.getElementById('adisLectureType')?.value || '';
+            const subject = document.getElementById('adisSubject')?.value || '';
+            const date = document.getElementById('adisDate')?.value || '';
+            const listDiv = document.getElementById('adisStudentList');
+            const saveSection = document.getElementById('adisSaveSection');
+            const noticeDiv = document.getElementById('adisExistingNotice');
+
+            if (!listDiv) return;
+            if (noticeDiv) noticeDiv.style.display = 'none';
+
+            if (!section) {
+                listDiv.innerHTML = '<div class="empty-state"><i class="fas fa-filter"></i><p>Please select Section 1 or Section 2</p></div>';
+                if (saveSection) saveSection.style.display = 'none';
+                return;
+            }
+
+            listDiv.innerHTML = '<div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading ADIS students...</p></div>';
+
             try {
-                // Fetch the record details from Firebase
-                const snapshot = await firebase.database().ref(path).once('value');
-                const data = snapshot.val() || {};
-                
-                if (Object.keys(data).length === 0) {
-                    alert('No records found for this entry.');
+                const snap = await firebase.database().ref('adis_students').once('value');
+                const all = snap.val() || {};
+
+                const filtered = Object.entries(all)
+                    .map(([id, s]) => ({
+                        id,
+                        rollNo: (s.rollNo || '').toString().trim(),
+                        name: (s.name || '').toString().trim(),
+                        mobileNo: (s.mobileNo || '').toString().trim(),
+                        section: (s.section || 'All').toString().trim()
+                    }))
+                    .filter(s => !s.section || s.section === 'All' || s.section === section)
+                    .sort((a, b) => {
+                        const nA = parseInt(a.rollNo, 10);
+                        const nB = parseInt(b.rollNo, 10);
+                        if (!isNaN(nA) && !isNaN(nB) && nA !== nB) return nA - nB;
+                        return a.rollNo.localeCompare(b.rollNo);
+                    });
+
+                window._adisStudentsList = filtered;
+
+                if (filtered.length === 0) {
+                    listDiv.innerHTML = '<div class="empty-state"><i class="fas fa-users-slash"></i><p>No ADIS students found. Ask Admin to add ADIS students first.</p></div>';
+                    if (saveSection) saveSection.style.display = 'none';
                     return;
                 }
-                
-                // Get general students data for mapping roll no & names
-                const allStudents = await window.loadStudentsWithCache() || {};
-                
-                // Parse date, company, dept info from one of the records
-                const sampleRec = Object.values(data)[0];
-                const date = sampleRec.date || '';
-                const dept = sampleRec.department || '';
-                const company = sampleRec.company || '';
-                const markedBy = sampleRec.markedBy || 'Unknown';
-                
-                // Sort students by Roll Number
-                const studentList = Object.entries(data).map(([studentId, rec]) => {
-                    const studentInfo = allStudents[studentId] || {};
-                    const name = studentInfo.name || `${studentInfo.firstName||''} ${studentInfo.lastName||''}`.trim() || 'Unknown Student';
-                    const rollNo = studentInfo.rollNo || 'N/A';
-                    return {
-                        id: studentId,
-                        rollNo: rollNo,
-                        name: name,
-                        status: rec.status // 'present' or 'absent'
-                    };
-                }).sort((a, b) => (parseInt(a.rollNo) || 0) - (parseInt(b.rollNo) || 0));
-                
-                const totalCount = studentList.length;
-                const presentCount = studentList.filter(s => s.status === 'present').length;
-                const absentCount = totalCount - presentCount;
-                const pct = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
-                
-                // Render details table rows
-                const rowsHTML = studentList.map(s => {
-                    const isPresent = s.status === 'present';
-                    const statusClass = isPresent ? 'present' : 'absent';
-                    const statusText = isPresent ? 'Present' : 'Absent';
-                    const icon = isPresent ? 'fa-check-circle' : 'fa-times-circle';
-                    
+
+                // Check if attendance already exists for this exact session
+                let existingStudents = {};
+                if (section && timeSlot && timeSlot !== 'BREAK' && lectureType && subject && date) {
+                    const sessionKey = getAdisSessionKey(section, timeSlot, lectureType, subject);
+                    const existingSnap = await firebase.database().ref(`adis_attendance/${date}/${sessionKey}/students`).once('value');
+                    if (existingSnap.exists()) {
+                        existingStudents = existingSnap.val() || {};
+                        if (noticeDiv) noticeDiv.style.display = 'block';
+                    }
+                }
+
+                window._adisAttendance = {};
+                const rows = filtered.map(s => {
+                    const prev = existingStudents[s.id]?.status;
+                    const state = prev === 'present' ? true : prev === 'absent' ? false : null;
+                    window._adisAttendance[s.id] = state;
+
                     return `
-                        <tr>
-                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9; text-align: center;">${s.rollNo}</td>
-                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9;"><strong>${s.name}</strong></td>
-                            <td style="padding: 12px; border-bottom: 1px solid #f1f5f9; text-align: center;">
-                                <span class="status-cell ${statusClass}">
-                                    <i class="fas ${icon}"></i> ${statusText}
-                                </span>
+                        <tr class="adis-student-row" data-search="${escapeAdisTeacherHtml((s.rollNo + ' ' + s.name + ' ' + s.mobileNo).toLowerCase())}">
+                            <td><strong>${escapeAdisTeacherHtml(s.rollNo || 'N/A')}</strong></td>
+                            <td><strong>${escapeAdisTeacherHtml(s.name)}</strong></td>
+                            <td>${escapeAdisTeacherHtml(s.mobileNo || '-')}</td>
+                            <td>
+                                <div class="attendance-buttons">
+                                    <button type="button" class="btn-attendance itr-present ${state === true ? 'active-present' : ''}" id="adis-p-${s.id}" onclick="setAdisAttendance('${s.id}', true)">
+                                        <i class="fas fa-check"></i> Present
+                                    </button>
+                                    <button type="button" class="btn-attendance itr-absent ${state === false ? 'active-absent' : ''}" id="adis-a-${s.id}" onclick="setAdisAttendance('${s.id}', false)">
+                                        <i class="fas fa-times"></i> Absent
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     `;
                 }).join('');
-                
-                const modalHTML = `
-                    <div id="itrDetailsModal" class="attendance-success-modal">
-                        <div class="modal-overlay" onclick="closeItrDetailsModal()"></div>
-                        <div class="modal-content" style="max-width: 650px; border-radius: 20px;">
-                            <div class="modal-header" style="padding: 1.5rem 2rem; display: flex; align-items: center; justify-content: space-between;">
-                                <div style="display: flex; flex-direction: column; gap: 4px; text-align: left; width: 90%;">
-                                    <h2 style="font-size: 1.4rem; margin: 0; display: flex; align-items: center; gap: 8px; color: #ffffff; font-weight: 700;">
-                                        <i class="fas fa-info-circle"></i> ITR Attendance Details
-                                    </h2>
-                                    <span style="font-size: 13px; color: rgba(255, 255, 255, 0.85); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${company} | ${dept} (SY)">
-                                        ${company} | ${dept} (SY)
-                                    </span>
-                                </div>
-                                <button class="close-btn" onclick="closeItrDetailsModal()">
-                                    <i class="fas fa-times"></i>
-                                </button>
-                            </div>
-                            
-                            <div class="modal-body" style="padding: 2rem; max-height: 60vh; overflow-y: auto;">
-                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 1.5rem; background: #f8fafc; padding: 16px; border-radius: 16px; text-align: center; border: 1px solid #f1f5f9;">
-                                    <div>
-                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Date</div>
-                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark);">${new Date(date).toLocaleDateString('en-IN')}</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Marked By</div>
-                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${markedBy}">${markedBy}</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size: 12px; color: var(--text-light); margin-bottom: 4px;">Present / Total</div>
-                                        <div style="font-weight: 700; font-size: 14px; color: var(--text-dark);">
-                                            <span class="status-cell present" style="color: #059669;">${presentCount}</span> / <span>${totalCount}</span> (${pct}%)
-                                        </div>
-                                    </div>
-                                </div>
-                                
-                                <div style="border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; background: white; box-shadow: var(--shadow-sm);">
-                                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                                        <thead>
-                                            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: center; width: 90px;">Roll No</th>
-                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: left;">Student Name</th>
-                                                <th style="padding: 12px; font-weight: 600; color: var(--text-dark); text-align: center; width: 130px;">Status</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            ${rowsHTML}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                            
-                            <div class="modal-footer" style="border-top: 1px solid #f1f5f9; padding: 1.5rem 2rem; text-align: right; background: #f8fafc; border-radius: 0 0 20px 20px;">
-                                <button class="btn btn-primary" onclick="closeItrDetailsModal()" style="padding: 0.75rem 2rem; font-weight: 600; border-radius: 12px;">
-                                    <i class="fas fa-check"></i> Close
-                                </button>
-                            </div>
+
+                listDiv.innerHTML = `
+                    <div style="padding:1rem 1.5rem; border-bottom:1px solid #f1f5f9; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
+                        <h3><i class="fas fa-users"></i> ADIS Students (${filtered.length})</h3>
+                        <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">
+                            <input type="text" id="adisTeacherSearch" oninput="filterAdisTeacherRows()" placeholder="Search roll / name / mobile..."
+                                style="padding:0.45rem 0.75rem; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem;">
+                            <button type="button" onclick="adisMarkAll(true)" class="btn btn-primary" style="padding:0.5rem 1.15rem; font-size:0.875rem;">
+                                <i class="fas fa-check-circle"></i> All Present
+                            </button>
+                            <button type="button" onclick="adisMarkAll(false)" class="btn" style="padding:0.5rem 1.15rem; font-size:0.875rem; background:#ef4444; color:white;">
+                                <i class="fas fa-times-circle"></i> All Absent
+                            </button>
                         </div>
                     </div>
+                    <div style="overflow-x:auto;">
+                        <table class="attendance-table" style="width:100%;">
+                            <thead>
+                                <tr>
+                                    <th>Roll No</th>
+                                    <th>Student Name</th>
+                                    <th>Mobile No</th>
+                                    <th>Attendance</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
                 `;
-                
-                document.body.insertAdjacentHTML('beforeend', modalHTML);
-                
-                setTimeout(() => {
-                    const m = document.getElementById('itrDetailsModal');
-                    if (m) m.classList.add('show');
-                }, 100);
-                
+                if (saveSection) saveSection.style.display = 'block';
             } catch (error) {
-                console.error('Error loading ITR details:', error);
-                alert('Error loading details: ' + error.message);
+                console.error('Error loading ADIS students:', error);
+                listDiv.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-circle"></i><p>Error loading ADIS students: ${escapeAdisTeacherHtml(error.message)}</p></div>`;
+                if (saveSection) saveSection.style.display = 'none';
             }
-        };
-        
-        window.closeItrDetailsModal = function () {
-            const modal = document.getElementById('itrDetailsModal');
-            if (modal) {
-                modal.classList.remove('show');
-                setTimeout(() => {
-                    modal.remove();
-                }, 300);
+        }
+
+        function filterAdisTeacherRows() {
+            const q = (document.getElementById('adisTeacherSearch')?.value || '').trim().toLowerCase();
+            document.querySelectorAll('.adis-student-row').forEach(row => {
+                const hay = row.getAttribute('data-search') || '';
+                row.style.display = hay.includes(q) ? '' : 'none';
+            });
+        }
+
+        function setAdisAttendance(studentId, isPresent) {
+            window._adisAttendance[studentId] = isPresent;
+            const pBtn = document.getElementById(`adis-p-${studentId}`);
+            const aBtn = document.getElementById(`adis-a-${studentId}`);
+            if (pBtn) {
+                pBtn.classList.toggle('active-present', isPresent);
+                pBtn.classList.toggle('active-absent', false);
             }
-        };
+            if (aBtn) {
+                aBtn.classList.toggle('active-absent', !isPresent);
+                aBtn.classList.toggle('active-present', false);
+            }
+        }
+
+        function adisMarkAll(isPresent) {
+            Object.keys(window._adisAttendance).forEach(id => setAdisAttendance(id, isPresent));
+        }
+
+        async function saveAdisAttendance() {
+            const section = document.getElementById('adisSection')?.value || '';
+            const timeSlot = document.getElementById('adisTimeSlot')?.value || '';
+            const lectureType = document.getElementById('adisLectureType')?.value || '';
+            const subject = document.getElementById('adisSubject')?.value || '';
+            const date = document.getElementById('adisDate')?.value || '';
+            const saveBtn = document.getElementById('adisSaveBtn');
+
+            if (!section || !timeSlot || timeSlot === 'BREAK' || !lectureType || !subject || !date) {
+                alert('Please select Section, Time Slot, Type (TH/PR), Subject (CTS/PIT/SEI), and Date.');
+                return;
+            }
+
+            const unmarked = Object.values(window._adisAttendance).filter(v => v === null).length;
+            if (unmarked > 0) {
+                if (!confirm(`${unmarked} student(s) are unmarked. Continue saving?`)) return;
+            }
+
+            const teacherData = JSON.parse(sessionStorage.getItem('teacherData') || '{}');
+            const teacherName = `${teacherData.firstName || ''} ${teacherData.lastName || ''}`.trim() || 'Unknown';
+            const currentUid = firebase.auth().currentUser?.uid || '';
+
+            const studentsPayload = {};
+            (window._adisStudentsList || []).forEach(s => {
+                const status = window._adisAttendance[s.id];
+                if (status !== null && status !== undefined) {
+                    studentsPayload[s.id] = {
+                        rollNo: s.rollNo,
+                        name: s.name,
+                        mobileNo: s.mobileNo,
+                        status: status ? 'present' : 'absent'
+                    };
+                }
+            });
+
+            if (Object.keys(studentsPayload).length === 0) {
+                alert('Please mark attendance for at least one student.');
+                return;
+            }
+
+            const sessionKey = getAdisSessionKey(section, timeSlot, lectureType, subject);
+            const sessionPayload = {
+                date,
+                section,
+                timeSlot,
+                lectureType,
+                subject,
+                markedBy: teacherName,
+                markedByUid: currentUid,
+                timestamp: Date.now(),
+                students: studentsPayload
+            };
+
+            const origText = saveBtn ? saveBtn.innerHTML : '';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            }
+
+            try {
+                await firebase.database().ref(`adis_attendance/${date}/${sessionKey}`).set(sessionPayload);
+                alert('✅ ADIS Attendance saved successfully!');
+                adisLoadStudents();
+            } catch (error) {
+                console.error('Error saving ADIS attendance:', error);
+                alert('Error saving ADIS attendance: ' + error.message);
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = origText;
+                }
+            }
+        }
+
+        // --- ADIS REPORT FOR TEACHERS ---
+        async function loadAdisReportContent() {
+            const mainContent = document.querySelector('.main-content');
+            if (!mainContent) return;
+
+            mainContent.innerHTML = `
+                <div class="header">
+                    <h1 class="page-title"><i class="fas fa-clipboard-list" style="color:#f59e0b;"></i> My ADIS Reports</h1>
+                </div>
+                <div class="reports-container">
+                    <div class="filter-section" style="grid-template-columns: 1fr 1fr auto;">
+                        <div class="form-group">
+                            <label for="adisReportStartDate"><i class="fas fa-calendar-alt"></i> From Date:</label>
+                            <input type="date" id="adisReportStartDate" onchange="loadTeacherAdisReport()">
+                        </div>
+                        <div class="form-group">
+                            <label for="adisReportEndDate"><i class="fas fa-calendar-alt"></i> To Date:</label>
+                            <input type="date" id="adisReportEndDate" onchange="loadTeacherAdisReport()">
+                        </div>
+                        <div class="form-group" style="align-self:end;">
+                            <button onclick="loadTeacherAdisReport()" class="btn btn-primary" style="width:100%;padding:0.75rem 1.5rem;">
+                                <i class="fas fa-search"></i> Load
+                            </button>
+                        </div>
+                    </div>
+                    <div id="adisReportResults">
+                        <div class="loading-state">
+                            <i class="fas fa-spinner fa-spin"></i>
+                            <p>Loading ADIS reports...</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const endDate = new Date();
+            const startDate = new Date();
+            startDate.setDate(startDate.getDate() - 30);
+
+            document.getElementById('adisReportStartDate').value = getLocalFormattedDate(startDate);
+            document.getElementById('adisReportEndDate').value = getLocalFormattedDate(endDate);
+            loadTeacherAdisReport();
+        }
+
+        async function loadTeacherAdisReport() {
+            const startDate = document.getElementById('adisReportStartDate')?.value;
+            const endDate = document.getElementById('adisReportEndDate')?.value;
+            const reportContent = document.getElementById('adisReportResults');
+            if (!reportContent) return;
+
+            if (!startDate || !endDate) {
+                showErrorMessage('Please select date range');
+                return;
+            }
+
+            reportContent.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i><p>Loading ADIS records...</p></div>';
+
+            try {
+                const teacherData = JSON.parse(sessionStorage.getItem('teacherData') || '{}');
+                const currentTeacherUid = firebase.auth().currentUser?.uid || '';
+                const currentTeacherName = `${teacherData.firstName || ''} ${teacherData.lastName || ''}`.trim();
+
+                const snap = await firebase.database().ref('adis_attendance')
+                    .orderByKey()
+                    .startAt(startDate)
+                    .endAt(endDate)
+                    .once('value');
+
+                const allData = snap.val() || {};
+                const records = [];
+
+                Object.entries(allData).forEach(([dateStr, dateSessions]) => {
+                    if (!dateSessions || typeof dateSessions !== 'object') return;
+                    Object.entries(dateSessions).forEach(([sessionKey, rec]) => {
+                        if (!rec || typeof rec !== 'object') return;
+                        const matchUid = currentTeacherUid && rec.markedByUid === currentTeacherUid;
+                        const matchName = currentTeacherName && rec.markedBy === currentTeacherName;
+                        if (!matchUid && !matchName) return;
+
+                        const students = Object.values(rec.students || {});
+                        const total = students.length;
+                        const present = students.filter(s => s && s.status === 'present').length;
+                        records.push({
+                            key: `adis_attendance/${dateStr}/${sessionKey}`,
+                            date: dateStr,
+                            section: rec.section || '-',
+                            timeSlot: rec.timeSlot || '-',
+                            lectureType: rec.lectureType || '-',
+                            subject: rec.subject || '-',
+                            present,
+                            total,
+                            percentage: total > 0 ? Math.round((present / total) * 100) : 0
+                        });
+                    });
+                });
+
+                if (records.length === 0) {
+                    reportContent.innerHTML = '<div class="empty-state"><i class="fas fa-file-alt"></i><p>No ADIS attendance records found for this period</p></div>';
+                    return;
+                }
+
+                records.sort((a, b) => b.date.localeCompare(a.date));
+
+                const rows = records.map(r => {
+                    const pctClass = r.percentage >= 75 ? 'high' : r.percentage >= 50 ? 'medium' : 'low';
+                    return `
+                        <tr>
+                            <td><i class="far fa-calendar-alt"></i> ${escapeAdisTeacherHtml(r.date)}</td>
+                            <td><strong>${escapeAdisTeacherHtml(r.section)}</strong></td>
+                            <td>${escapeAdisTeacherHtml(r.timeSlot)}</td>
+                            <td><span class="lecture-type ${r.lectureType === 'PR' ? 'practical' : 'theory'}">${escapeAdisTeacherHtml(r.lectureType)}</span></td>
+                            <td><strong>${escapeAdisTeacherHtml(r.subject)}</strong></td>
+                            <td><span class="text-success">${r.present}</span> / <span>${r.total}</span></td>
+                            <td><span class="percentage ${pctClass}">${r.percentage}%</span></td>
+                            <td>
+                                <button class="delete-btn" onclick="deleteAdisAttendanceRecord('${r.key}')" title="Delete Record">
+                                    <i class="fas fa-trash-alt"></i> Delete
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                reportContent.innerHTML = `
+                    <div class="table-container animate-fade-in">
+                        <table class="report-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Section</th>
+                                    <th>Time Slot</th>
+                                    <th>Type</th>
+                                    <th>Subject</th>
+                                    <th>Present / Total</th>
+                                    <th>Percentage</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error loading ADIS report:', error);
+                reportContent.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-circle"></i><p>Error loading ADIS report</p><div class="subtitle">${escapeAdisTeacherHtml(error.message)}</div></div>`;
+            }
+        }
+
+        async function deleteAdisAttendanceRecord(path) {
+            if (!confirm('Are you sure you want to delete this ADIS attendance record?')) return;
+            try {
+                await firebase.database().ref(path).remove();
+                showSuccessMessage('ADIS Attendance record deleted successfully');
+                loadTeacherAdisReport();
+            } catch (error) {
+                console.error('Error deleting ADIS record:', error);
+                showErrorMessage('Failed to delete record: ' + error.message);
+            }
+        }
 
         async function loadMySystemsContent() {
             const mainContent = document.querySelector('.main-content');
